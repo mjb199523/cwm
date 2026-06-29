@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Civil Works Monitoring</title>
+    <!-- Use Outfit font for a premium, modern look -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Design Tokens & Variables */
+        :root {
+            --brand-blue: #185FA5;
+            --brand-green: #4CAF50;
+            --brand-orange: #F5A623;
+            --brand-red: #E53935;
+            
+            --bg-color: #F0F4F8;
+            --surface: #FFFFFF;
+            --text-main: #1E293B;
+            --text-muted: #64748B;
+            --input-bg: #F8FAFC;
+            --input-border: #E2E8F0;
+            --focus-ring: rgba(24, 95, 165, 0.15);
+            
+            --radius-sm: 12px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            min-height: 100vh;
+            color: var(--text-main);
+            overflow: hidden; /* Prevent body scroll, let app containers handle it */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Beautiful Animated Background Mesh */
+        .bg-mesh {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+        }
+
+        .mesh-blob {
+            position: absolute;
+            filter: blur(80px);
+            opacity: 0.35;
+            animation: float 10s infinite ease-in-out alternate;
+        }
+        .blob-1 { width: 300px; height: 300px; background: var(--brand-blue); top: -100px; left: -100px; animation-delay: 0s; }
+        .blob-2 { width: 250px; height: 250px; background: var(--brand-green); bottom: -50px; right: -50px; animation-delay: -2s; }
+        .blob-3 { width: 200px; height: 200px; background: var(--brand-orange); top: 40%; left: 60%; animation-delay: -4s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(30px, -30px) scale(1.1); }
+            100% { transform: translate(-20px, 20px) scale(0.9); }
+        }
+
+        /* Mobile App Container Constraint */
+        .app-container {
+            width: 100%;
+            max-width: 420px;
+            height: 100vh;
+            background: var(--surface);
+            z-index: 1;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            overflow: hidden; /* Crucial for absolute positioned children inside */
+        }
+
+        @media (min-width: 480px) {
+            .app-container {
+                height: 90vh; /* Don't stretch full height on desktop, look like a phone */
+                max-height: 850px;
+                border-radius: var(--radius-xl);
+                margin: 20px;
+                /* Note: login form had padding here, moving it to inner wrapper */
+            }
+        }
+
+        /* --- LOGIN VIEW SPECIFIC --- */
+        .login-inner {
+            padding: 24px 20px;
+            height: 100%;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+        @media (min-width: 480px) { .login-inner { padding: 48px 36px; } }
+
+        .header { text-align: center; margin-bottom: 24px; animation: slideDown 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .logo-wrapper { width: 60px; height: 60px; margin: 0 auto 12px; background: var(--surface); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.03); padding: 10px; }
+        .logo-svg { width: 100%; height: 100%; }
+        .brand-name { font-size: 22px; font-weight: 700; color: var(--brand-blue); margin-bottom: 4px; letter-spacing: -0.5px; }
+        .app-name { font-size: 13px; font-weight: 600; color: var(--text-main); text-transform: uppercase; letter-spacing: 1.5px; }
+
+        .form-group { margin-bottom: 16px; opacity: 0; transform: translateY(10px); animation: fadeUp 0.5s ease forwards; }
+        .form-group:nth-child(1) { animation-delay: 0.1s; }
+        .form-group:nth-child(2) { animation-delay: 0.2s; }
+        .form-group:nth-child(3) { animation-delay: 0.3s; }
+        .form-group:nth-child(4) { animation-delay: 0.4s; }
+        .actions { opacity: 0; transform: translateY(10px); animation: fadeUp 0.5s ease forwards; animation-delay: 0.5s; margin-top: 24px; }
+
+        .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; margin-left: 4px; }
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+        .input-icon { position: absolute; left: 16px; color: #94A3B8; font-size: 18px; transition: all 0.3s ease; pointer-events: none; }
+        .form-control { width: 100%; padding: 14px 14px 14px 48px; font-size: 14px; font-weight: 500; color: var(--text-main); background-color: var(--input-bg); border: 2px solid transparent; border-radius: var(--radius-md); transition: all 0.3s ease; outline: none; appearance: none; }
+        .form-control::placeholder { color: #94A3B8; font-weight: 400; }
+        .form-control:focus { background-color: var(--surface); border-color: var(--brand-blue); box-shadow: 0 0 0 4px var(--focus-ring); }
+        .form-control:focus + .input-icon, .form-control:not(:placeholder-shown) + .input-icon { color: var(--brand-blue); }
+
+        select.form-control { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394A3B8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 18px center; background-size: 20px; cursor: pointer; }
+        select.form-control:focus { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23185FA5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E"); }
+        
+        .toggle-password { position: absolute; right: 18px; color: #94A3B8; cursor: pointer; padding: 4px; transition: color 0.2s; font-size: 16px; }
+        .toggle-password:hover { color: var(--text-main); }
+
+        .btn { width: 100%; padding: 16px; border: none; border-radius: var(--radius-md); font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px; position: relative; overflow: hidden; }
+        .btn-primary { background-color: var(--brand-green); color: white; box-shadow: 0 4px 14px rgba(76, 175, 80, 0.25); }
+        .btn-primary::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(rgba(255,255,255,0.15), transparent); opacity: 0; transition: opacity 0.3s; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(76, 175, 80, 0.35); }
+        .btn-primary:hover::after { opacity: 1; }
+        .btn-text { background: transparent; color: var(--brand-red); margin-top: 12px; font-size: 14px; font-weight: 600; padding: 14px; opacity: 0.9; }
+        .btn-text:hover { background-color: rgba(229, 57, 53, 0.08); opacity: 1; }
+
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .btn.loading { color: transparent; pointer-events: none; }
+        .btn.loading::before { content: ""; position: absolute; width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* --- DASHBOARD VIEW SPECIFIC --- */
+        #dashboard-view {
+            display: none; /* Hidden initially */
+            background: var(--bg-color);
+        }
+
+        /* Inside the restricted absolute mobile frame */
+        .app-bar {
+            height: 60px;
+            background: var(--surface);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+        }
+
+        .app-bar-left { display: flex; align-items: center; gap: 12px; }
+        .menu-btn { background: none; border: none; font-size: 20px; color: var(--text-main); cursor: pointer; padding: 8px; border-radius: 50%; transition: background 0.2s; }
+        .menu-btn:hover { background: var(--input-bg); }
+
+        .app-bar-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--brand-blue); font-size: 14px; }
+        .app-bar-brand .logo-svg { width: 20px; height: 20px; }
+
+        .app-bar-right { display: flex; flex-direction: column; align-items: flex-end; font-size: 11px; }
+        .profile-name { color: #D645A6; font-weight: 700; }
+        .profile-status { color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+        .status-dot { width: 6px; height: 6px; background-color: var(--brand-green); border-radius: 50%; display: inline-block; }
+
+        /* Navigation Drawer & Overlay scoped to app-container */
+        .drawer-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .drawer-overlay.open { opacity: 1; pointer-events: all; }
+
+        .drawer {
+            position: absolute;
+            top: 0;
+            left: -280px;
+            width: 260px;
+            height: 100%;
+            background: var(--surface);
+            z-index: 1001;
+            box-shadow: 2px 0 12px rgba(0,0,0,0.1);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        .drawer.open { transform: translateX(280px); }
+
+        .drawer-header { padding: 20px; border-bottom: 1px solid var(--input-border); display: flex; align-items: center; gap: 12px; }
+        .drawer-header .logo-wrapper { width: 42px; height: 42px; margin: 0; padding: 8px; box-shadow: none; border-color: var(--input-border); }
+        .drawer-title { font-size: 14px; font-weight: 700; color: var(--brand-blue); line-height: 1.2; }
+        .drawer-subtitle { font-size: 10px; font-weight: 600; color: var(--text-muted); }
+
+        .nav-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; padding: 20px 20px 8px; letter-spacing: 1px; }
+
+        .nav-item {
+            display: flex; align-items: center; gap: 12px; padding: 14px 20px; color: var(--text-main); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.2s, color 0.2s; text-decoration: none;
+        }
+        .nav-item i { width: 20px; text-align: center; color: var(--text-muted); font-size: 16px; }
+        .nav-item:hover, .nav-item.active { background: var(--input-bg); color: var(--brand-blue); border-right: 3px solid var(--brand-blue); }
+        .nav-item:hover i, .nav-item.active i { color: var(--brand-blue); }
+
+        .sub-menu { display: none; flex-direction: column; background: #F8FAFC; }
+        .sub-menu.open { display: flex; }
+        .sub-menu .nav-item { padding: 12px 20px 12px 52px; font-size: 12px; font-weight: 400; border-right: none; }
+        .sub-menu .nav-item::before { content: '-'; position: absolute; left: 36px; color: var(--text-muted); }
+        .sub-menu .nav-item.active { font-weight: 600; color: var(--brand-blue); background: transparent; }
+        .sub-menu .nav-item.active::before { color: var(--brand-blue); }
+
+        /* Main Dashboard Content Area */
+        .main-content {
+            position: absolute;
+            top: 60px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow-y: auto;
+            padding: 20px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .screen { display: none; animation: fadeUp 0.4s ease forwards; }
+        .screen.active { display: block; }
+
+        /* Dashboard Typography */
+        .page-title { font-size: 14px; font-weight: 700; color: var(--text-main); text-transform: uppercase; }
+        .page-subtitle { font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px; }
+        .section-header { border-left: 4px solid var(--brand-red); padding-left: 12px; font-size: 13px; font-weight: 700; color: var(--brand-blue); text-transform: uppercase; margin: 16px 0 12px; }
+        .section-header-green { color: var(--brand-green); border-left-color: var(--brand-green); }
+
+        /* Dashboard Controls */
+        .dashboard-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .btn-sm { padding: 8px 16px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: white; transition: background 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .btn-green { background-color: var(--brand-green); }
+        .btn-green:hover { background-color: #388E3C; }
+        
+        .search-wrapper { position: relative; width: 100%; margin-bottom: 16px; }
+        .search-input { width: 100%; padding: 12px 12px 12px 36px; border: 1px solid var(--input-border); border-radius: var(--radius-md); font-size: 13px; background: var(--surface); box-shadow: 0 2px 8px rgba(0,0,0,0.02); outline:none; }
+        .search-icon { position: absolute; left: 14px; top: 12px; color: #94A3B8; font-size: 14px; }
+
+        .filter-row { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+        .filter-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; display: block; }
+        .filter-select { padding: 12px; border: 1px solid var(--input-border); border-radius: var(--radius-md); background: var(--surface); font-size: 13px; outline: none; cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748B'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; width: 100%; }
+
+        /* --- MOBILE DATA CARDS (Replacing Tables) --- */
+        .card-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding-bottom: 30px;
+        }
+
+        .data-card {
+            background: var(--surface);
+            border-radius: var(--radius-md);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+            border: 1px solid var(--input-border);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--input-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            background: #F8FAFC;
+        }
+        .card-title { font-size: 15px; font-weight: 700; color: var(--brand-blue); display: flex; flex-direction: column; gap: 4px; }
+        .card-subtitle { font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; }
+        
+        .badge { padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge-blue { background: rgba(24, 95, 165, 0.1); color: var(--brand-blue); }
+        .badge-green { background: rgba(76, 175, 80, 0.15); color: #2E7D32; }
+
+        .card-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
+        .stat-value { font-size: 14px; font-weight: 600; color: var(--text-main); }
+
+        .progress-bar-container { margin-top: 4px; }
+        .progress-label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
+        .progress-track { height: 8px; background: var(--input-border); border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--brand-green); border-radius: 4px; }
+
+        .card-footer-stats {
+            margin-top: 8px;
+            padding-top: 12px;
+            border-top: 1px dashed var(--input-border);
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .card-actions {
+            padding: 12px 16px;
+            background: var(--input-bg);
+            border-top: 1px solid var(--input-border);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-outline {
+            background: var(--surface);
+            border: 1px solid var(--input-border);
+            padding: 8px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--brand-blue);
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Pagination Info */
+        .list-info {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin: 10px 0 20px;
+        }
+
+        /* Timeline Component Styles */
+        .timeline-container { position: relative; padding-left: 28px; margin-top: 16px; margin-bottom: 24px; }
+        .timeline-container::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--input-border); }
+        .timeline-item { position: relative; margin-bottom: 24px; opacity: 0; transform: translateY(10px); animation: fadeUp 0.5s ease forwards; }
+        .timeline-item:last-child { margin-bottom: 0; }
+        .timeline-marker { position: absolute; left: -28px; top: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--input-border); z-index: 2; display: flex; align-items: center; justify-content: center; }
+        .timeline-marker i { font-size: 10px; display: none; color: white; }
+        .timeline-content { background: var(--surface); border: 1px solid var(--input-border); border-radius: var(--radius-md); padding: 16px; transition: all 0.3s ease; }
+        
+        .timeline-item.completed .timeline-marker { background: var(--brand-green); border-color: var(--brand-green); }
+        .timeline-item.completed .timeline-marker i { display: block; }
+        
+        .timeline-item.active .timeline-marker { border-color: var(--brand-blue); border-width: 4px; background: white; }
+        .timeline-item.active .timeline-content { border-color: var(--brand-blue); box-shadow: 0 4px 12px rgba(24, 95, 165, 0.1); }
+        
+        .timeline-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+        .timeline-title { font-size: 14px; font-weight: 700; color: var(--text-main); }
+        .timeline-range { font-size: 11px; font-weight: 600; color: var(--text-muted); background: var(--input-bg); padding: 4px 8px; border-radius: 4px; }
+        .timeline-status { font-size: 12px; font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+        
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .status-completed { color: var(--brand-green); } .status-completed .status-dot { background: var(--brand-green); }
+        .status-active { color: var(--brand-blue); } .status-active .status-dot { background: var(--brand-blue); }
+        .status-pending { color: var(--text-muted); } .status-pending .status-dot { background: var(--text-muted); }
+
+        .timeline-action { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--input-border); display: flex; gap: 12px; align-items: center; }
+        
+        /* Modal / Bottom Sheet */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: none; opacity: 0; transition: opacity 0.3s ease; }
+        .modal-overlay.open { display: block; opacity: 1; }
+        .modal-content { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-radius: 24px 24px 0 0; padding: 24px; z-index: 1001; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 85vh; overflow-y: auto; display: none; }
+        @media(min-width: 480px) {
+            .modal-content { width: 440px; left: 50%; bottom: 50%; transform: translate(-50%, 50%) scale(0.9); border-radius: 16px; opacity: 0; transition: all 0.3s ease; }
+            .modal-overlay.open + .modal-content { transform: translate(-50%, 50%) scale(1); opacity: 1; }
+        }
+        .modal-content.open { display: block; transform: translateY(0); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
+        .modal-close { background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Global Background Mesh -->
+    <div class="bg-mesh">
+        <div class="mesh-blob blob-1"></div>
+        <div class="mesh-blob blob-2"></div>
+        <div class="mesh-blob blob-3"></div>
+    </div>
+
+    <!-- ================= LOGIN VIEW ================= -->
+    <div id="login-view" class="app-container">
+        <div class="login-inner">
+            <div class="header">
+                <div class="logo-wrapper">
+                    <svg viewBox="0 0 42 42" fill="none" class="logo-svg">
+                        <rect x="2" y="9" width="7" height="7" rx="1.5" fill="#F5A623"/>
+                        <rect x="2" y="18" width="7" height="7" rx="1.5" fill="#4CAF50"/>
+                        <rect x="11" y="5" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                        <rect x="11" y="14" width="7" height="15" rx="1.5" fill="#F5A623"/>
+                        <rect x="20" y="9" width="7" height="7" rx="1.5" fill="#4CAF50"/>
+                        <rect x="20" y="18" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                        <rect x="29" y="5" width="7" height="18" rx="1.5" fill="#4CAF50"/>
+                        <rect x="29" y="25" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                    </svg>
+                </div>
+                <h1 class="brand-name">Samagra Shiksha</h1>
+                <h2 class="app-name">Civil Works Monitoring</h2>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label class="form-label">Select Scheme</label>
+                    <div class="input-wrapper">
+                        <select id="login-scheme-select" class="form-control" required>
+                            <option value="" disabled selected>Choose a scheme</option>
+                            <option value="samagra_shiksha">SAMAGRA SHIKSHA</option>
+                            <option value="ridf">RIDF</option>
+                            <option value="nesids">NESIDS</option>
+                            <option value="world_bank">WORLD BANK</option>
+                        </select>
+                        <i class="fa-solid fa-layer-group input-icon"></i>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">User Type</label>
+                    <div class="input-wrapper">
+                        <select id="userTypeSelect" class="form-control" onchange="handleUserTypeChange(this.value)" required>
+                            <option value="" disabled selected>Select your role</option>
+                            <option value="super_admin">Super Admin</option>
+                            <option value="state_admin">State Admin</option>
+                            <option value="district_admin">District Admin</option>
+                            <option value="block_admin">Block Admin</option>
+                        </select>
+                        <i class="fa-solid fa-user-shield input-icon"></i>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">User ID</label>
+                    <div class="input-wrapper">
+                        <input type="text" class="form-control" placeholder="Enter your User ID" required>
+                        <i class="fa-solid fa-user input-icon"></i>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <div class="input-wrapper">
+                        <input type="password" class="form-control" placeholder="Enter your password" required>
+                        <i class="fa-solid fa-lock input-icon"></i>
+                        <i class="fa-solid fa-eye toggle-password" onclick="togglePassword(this)"></i>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary" id="loginBtn">
+                        <span>Login securely</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- ================= DASHBOARD VIEW ================= -->
+    <div id="dashboard-view" class="app-container">
+        
+        <!-- App Bar -->
+        <div class="app-bar">
+            <div class="app-bar-left">
+                <button class="menu-btn" onclick="toggleDrawer()"><i class="fa-solid fa-bars"></i></button>
+                <div class="app-bar-brand">
+                    <svg viewBox="0 0 42 42" fill="none" class="logo-svg">
+                        <rect x="2" y="9" width="7" height="7" rx="1.5" fill="#F5A623"/>
+                        <rect x="2" y="18" width="7" height="7" rx="1.5" fill="#4CAF50"/>
+                        <rect x="11" y="5" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                        <rect x="11" y="14" width="7" height="15" rx="1.5" fill="#F5A623"/>
+                        <rect x="20" y="9" width="7" height="7" rx="1.5" fill="#4CAF50"/>
+                        <rect x="20" y="18" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                        <rect x="29" y="5" width="7" height="18" rx="1.5" fill="#4CAF50"/>
+                        <rect x="29" y="25" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                    </svg>
+                    <span>Samagra</span>
+                </div>
+            </div>
+            <div class="app-bar-right">
+                <div class="profile-name" id="userProfileName">State Admin</div>
+                <div class="profile-status"><span class="status-dot"></span> Online</div>
+            </div>
+        </div>
+
+        <!-- Navigation Drawer & Overlay -->
+        <div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()"></div>
+        <div class="drawer" id="navDrawer">
+            <div class="drawer-header">
+                <div class="logo-wrapper">
+                    <svg viewBox="0 0 42 42" fill="none" class="logo-svg">
+                        <rect x="2" y="9" width="7" height="7" rx="1.5" fill="#F5A623"/>
+                        <rect x="2" y="18" width="7" height="7" rx="1.5" fill="#4CAF50"/>
+                        <rect x="11" y="5" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                        <rect x="11" y="14" width="7" height="15" rx="1.5" fill="#F5A623"/>
+                        <rect x="20" y="9" width="7" height="7" rx="1.5" fill="#4CAF50"/>
+                        <rect x="20" y="18" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                        <rect x="29" y="5" width="7" height="18" rx="1.5" fill="#4CAF50"/>
+                        <rect x="29" y="25" width="7" height="7" rx="1.5" fill="#185FA5"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="drawer-title">Samagra Shiksha</div>
+                    <div class="drawer-subtitle">Assam</div>
+                </div>
+            </div>
+            
+            <div class="nav-label">Menu</div>
+            
+            <div id="menu-state-district">
+                <a href="#" class="nav-item active" onclick="switchScreen('screen-overall', this); return false;">
+                    <i class="fa-solid fa-house"></i> Home
+                </a>
+                
+                <a href="#" class="nav-item" onclick="toggleSubMenu('school-wise-sub'); return false;">
+                    <i class="fa-solid fa-school"></i> School Progress <i class="fa-solid fa-chevron-right" style="margin-left:auto; font-size:12px;"></i>
+                </a>
+                <div class="sub-menu" id="school-wise-sub">
+                    <a href="#" class="nav-item" onclick="switchScreen('screen-school-wise', this); return false;">Completed</a>
+                    <a href="#" class="nav-item" onclick="switchScreen('screen-school-not-started', this); return false;">Not Started</a>
+                    <a href="#" class="nav-item" onclick="switchScreen('screen-school-under-progress', this); return false;">Under Progress</a>
+                    <a href="#" class="nav-item" onclick="switchScreen('screen-school-all', this); return false;">ALL</a>
+                </div>
+
+                <a href="#" class="nav-item" onclick="switchScreen('screen-ele-sec', this); return false;">
+                    <i class="fa-solid fa-chart-line"></i> Prog. [Ele & Sec]
+                </a>
+            </div>
+
+            <div id="menu-block" style="display:none;">
+                <a href="#" class="nav-item" onclick="toggleSubMenu('entry-module-sub'); return false;">
+                    <i class="fa-solid fa-edit"></i> Entry Module <i class="fa-solid fa-chevron-right" style="margin-left:auto; font-size:12px;"></i>
+                </a>
+                <div class="sub-menu open" id="entry-module-sub">
+                    <a href="#" class="nav-item active" onclick="switchScreen('screen-progress-entry', this); return false;">Progress & Site Handover</a>
+                </div>
+
+                <a href="#" class="nav-item" onclick="toggleSubMenu('report-module-sub'); return false;">
+                    <i class="fa-solid fa-chart-bar"></i> Report Module <i class="fa-solid fa-chevron-right" style="margin-left:auto; font-size:12px;"></i>
+                </a>
+                <div class="sub-menu" id="report-module-sub">
+                    <a href="#" class="nav-item" onclick="switchScreen('screen-school-all', this); return false;">School Wise Progress</a>
+                </div>
+            </div>
+
+            <div id="menu-super-admin" style="display:none;">
+                <a href="#" class="nav-item active" onclick="switchScreen('screen-manage-schemes', this); return false;">
+                    <i class="fa-solid fa-list-check"></i> Manage Schemes
+                </a>
+                <a href="#" class="nav-item" onclick="switchScreen('screen-add-scheme', this); return false;">
+                    <i class="fa-solid fa-plus-circle"></i> Add Scheme
+                </a>
+                <a href="#" class="nav-item" onclick="switchScreen('screen-manage-users', this); return false;">
+                    <i class="fa-solid fa-users-gear"></i> Manage Users
+                </a>
+                <a href="#" class="nav-item" onclick="switchScreen('screen-add-user', this); return false;">
+                    <i class="fa-solid fa-user-plus"></i> Add User
+                </a>
+            </div>
+
+            <div style="flex:1;"></div>
+            <a href="#" class="nav-item" onclick="logout(); return false;" style="border-top: 1px solid var(--input-border);">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+            </a>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            
+            <div class="page-title" id="main-page-title">Samagra Shiksha</div>
+            <div class="page-subtitle">Civil Works Monitoring</div>
+
+            <!-- ================= SCREEN 1: OVERALL SUMMARY (CARDS) ================= -->
+            <div id="screen-overall" class="screen active">
+                <div class="section-header">Summary (Ele & Sec)</div>
+                
+                <div class="dashboard-controls">
+                    <button class="btn-sm btn-green"><i class="fa-solid fa-download"></i> Export</button>
+                </div>
+
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search search-icon"></i>
+                    <input type="text" class="search-input" placeholder="Search districts...">
+                </div>
+
+                <div class="card-list" id="overall-cards">
+                    <!-- Card 1 -->
+                    <div class="data-card" data-district="BAJALI">
+                        <div class="card-header">
+                            <div class="card-title">BAJALI <span class="card-subtitle">Ele_Sec</span></div>
+                            <span class="badge badge-blue">Samagra Shiksha</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="progress-bar-container">
+                                <div class="progress-label">
+                                    <span>Target: 12</span>
+                                    <span>7 Completed (58%)</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill" style="width: 58%;"></div>
+                                </div>
+                            </div>
+                            <div class="card-footer-stats">
+                                <span>0%: 2</span>
+                                <span>1-25%: 2</span>
+                                <span>51-75%: 1</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div class="data-card" data-district="BAKSA">
+                        <div class="card-header">
+                            <div class="card-title">BAKSA <span class="card-subtitle">Ele_Sec</span></div>
+                            <span class="badge badge-blue">Samagra Shiksha</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="progress-bar-container">
+                                <div class="progress-label">
+                                    <span>Target: 70</span>
+                                    <span>39 Completed (56%)</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill" style="width: 56%;"></div>
+                                </div>
+                            </div>
+                            <div class="card-footer-stats">
+                                <span>0%: 20</span>
+                                <span>1-25%: 6</span>
+                                <span>51-75%: 5</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3 -->
+                    <div class="data-card" data-district="BARPETA">
+                        <div class="card-header">
+                            <div class="card-title">BARPETA <span class="card-subtitle">Ele_Sec</span></div>
+                            <span class="badge badge-blue">Samagra Shiksha</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="progress-bar-container">
+                                <div class="progress-label">
+                                    <span>Target: 278</span>
+                                    <span>278 Completed (100%)</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill" style="width: 100%;"></div>
+                                </div>
+                            </div>
+                            <div class="card-footer-stats">
+                                <span>0%: 0</span>
+                                <span>76-90%: 0</span>
+                                <span>91-99%: 0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="list-info">Showing 3 of 35 districts</div>
+                <button class="btn btn-primary" style="margin-bottom: 20px;">Load More</button>
+            </div>
+
+
+            <!-- ================= SCREEN 2: SCHOOL WISE PROGRESS [COMPLETED] ================= -->
+            <div id="screen-school-wise" class="screen">
+                <div class="section-header section-header-green">School Wise [Completed]</div>
+                
+                <div class="dashboard-controls">
+                    <button class="btn-sm btn-green"><i class="fa-solid fa-download"></i> Export</button>
+                </div>
+
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search search-icon"></i>
+                    <input type="text" class="search-input" placeholder="Search schools...">
+                </div>
+
+                <div class="card-list" id="school-cards">
+                    <!-- Card 1 -->
+                    <div class="data-card" data-district="BAJALI">
+                        <div class="card-header">
+                            <div class="card-title">BAJALI H S S <span class="card-subtitle">Secondary • Bajali</span></div>
+                            <span class="badge badge-green">100% Done</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Addnl Classroom</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2023-24</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹63.7L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">₹48.33L</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">CONTRACTOR</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">20-Dec-2024</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">10-Jan-2024</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">31-Dec-2024</span></div>
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn-outline"><i class="fa-solid fa-certificate"></i> Certificate</button>
+                            <button class="btn-outline"><i class="fa-solid fa-image"></i> Site Photo</button>
+                        </div>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div class="data-card" data-district="BAKSA">
+                        <div class="card-header">
+                            <div class="card-title">145 NO GOALBIL LPS <span class="card-subtitle">Elementary • Baksa</span></div>
+                            <span class="badge badge-green">100% Done</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Girls Toilets</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2024-25</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹3.10L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">SMC</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">07-Jan-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">10-Aug-2024</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">30-Jun-2025</span></div>
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn-outline"><i class="fa-solid fa-certificate"></i> Certificate</button>
+                            <button class="btn-outline"><i class="fa-solid fa-image"></i> Site Photo</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Card 3 (Barpeta) -->
+                    <div class="data-card" data-district="BARPETA">
+                        <div class="card-header">
+                            <div class="card-title">BARPETA HIGH SCHOOL <span class="card-subtitle">Secondary • Barpeta</span></div>
+                            <span class="badge badge-green">100% Done</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Library</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2023-24</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹15.0L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">₹12.5L</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">SMC</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">12-Jan-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">12-Feb-2023</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">31-Dec-2023</span></div>
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn-outline"><i class="fa-solid fa-certificate"></i> Certificate</button>
+                            <button class="btn-outline"><i class="fa-solid fa-image"></i> Site Photo</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Card 4 (Barpeta) -->
+                    <div class="data-card" data-district="BARPETA">
+                        <div class="card-header">
+                            <div class="card-title">HOWLY JUNIOR COLLEGE <span class="card-subtitle">Secondary • Barpeta</span></div>
+                            <span class="badge badge-green">100% Done</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Science Lab</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2022-23</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹25.0L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">₹24.1L</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">CONTRACTOR</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">05-Mar-2024</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">01-Apr-2023</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">31-Mar-2024</span></div>
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn-outline"><i class="fa-solid fa-certificate"></i> Certificate</button>
+                            <button class="btn-outline"><i class="fa-solid fa-image"></i> Site Photo</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="list-info" id="school-count">Showing 3 of 1,405 schools</div>
+                <button class="btn btn-primary" style="margin-bottom: 20px;">Load More</button>
+            </div>
+            <!-- ================= SCREEN: SCHOOL WISE PROGRESS [NOT STARTED] ================= -->
+            <div id="screen-school-not-started" class="screen">
+                <div class="section-header section-header-green">School Wise [Not Started]</div>
+                
+                <div class="dashboard-controls">
+                    <button class="btn-sm btn-green"><i class="fa-solid fa-download"></i> Export</button>
+                </div>
+
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search search-icon"></i>
+                    <input type="text" class="search-input" placeholder="Search schools...">
+                </div>
+
+                <div class="card-list school-cards">
+                    <!-- Card 1 -->
+                    <div class="data-card" data-district="BAJALI">
+                        <div class="card-header">
+                            <div class="card-title">BAJALI H S S <span class="card-subtitle">Secondary • Bajali</span></div>
+                            <span class="badge badge-blue">Not Started</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Addnl Classroom</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2023-24</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹63.7L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">₹48.33L</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">CONTRACTOR</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">15-Jul-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">31-Jan-2026</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div class="data-card" data-district="BARPETA">
+                        <div class="card-header">
+                            <div class="card-title">TARABARI HIGH SCHOOL <span class="card-subtitle">Secondary • Barpeta</span></div>
+                            <span class="badge badge-blue">Not Started</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Computer Room</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2024-25</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹12.5L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">SMC</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">01-Jun-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">30-Nov-2025</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="list-info school-count">Showing 1 of 510 schools</div>
+                <button class="btn btn-primary" style="margin-bottom: 20px;">Load More</button>
+            </div>
+
+            <!-- ================= SCREEN: SCHOOL WISE PROGRESS [UNDER PROGRESS] ================= -->
+            <div id="screen-school-under-progress" class="screen">
+                <div class="section-header section-header-green">School Wise [Under Progress]</div>
+                
+                <div class="dashboard-controls">
+                    <button class="btn-sm btn-green"><i class="fa-solid fa-download"></i> Export</button>
+                </div>
+
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search search-icon"></i>
+                    <input type="text" class="search-input" placeholder="Search schools...">
+                </div>
+
+                <div class="card-list school-cards">
+                    <!-- Card 1 -->
+                    <div class="data-card" data-district="BAKSA">
+                        <div class="card-header">
+                            <div class="card-title">145 NO GOALBIL LPS <span class="card-subtitle">Elementary • Baksa</span></div>
+                            <span class="badge badge-orange" style="background: rgba(245, 166, 35, 0.15); color: #F5A623;">In Progress</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Girls Toilets</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2024-25</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹3.10L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">SMC</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">07-Jan-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">10-Aug-2024</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">30-Jun-2025</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div class="data-card" data-district="BARPETA">
+                        <div class="card-header">
+                            <div class="card-title">CHENGA HIGH SCHOOL <span class="card-subtitle">Secondary • Barpeta</span></div>
+                            <span class="badge badge-orange" style="background: rgba(245, 166, 35, 0.15); color: #F5A623;">In Progress (45%)</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Drinking Water</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2023-24</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹2.5L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">₹2.2L</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">CONTRACTOR</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">14-Feb-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">15-May-2024</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">31-Mar-2025</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="list-info school-count">Showing 1 of 820 schools</div>
+                <button class="btn btn-primary" style="margin-bottom: 20px;">Load More</button>
+            </div>
+
+            <!-- ================= SCREEN: SCHOOL WISE PROGRESS [ALL] ================= -->
+            <div id="screen-school-all" class="screen">
+                <div class="section-header section-header-green">School Wise [ALL]</div>
+                
+                <div class="dashboard-controls">
+                    <button class="btn-sm btn-green"><i class="fa-solid fa-download"></i> Export</button>
+                </div>
+
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search search-icon"></i>
+                    <input type="text" class="search-input" placeholder="Search schools...">
+                </div>
+
+                <div class="card-list school-cards">
+                    <!-- Card 1 (Completed) -->
+                    <div class="data-card" data-district="BARPETA">
+                        <div class="card-header">
+                            <div class="card-title">BARPETA HIGH SCHOOL <span class="card-subtitle">Secondary • Barpeta</span></div>
+                            <span class="badge badge-green">100% Done</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Library</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2023-24</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹15.0L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">₹12.5L</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">SMC</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">12-Jan-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">12-Feb-2023</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">31-Dec-2023</span></div>
+                            </div>
+                        </div>
+                        <div class="card-actions" style="border-top:1px dashed var(--input-border); padding: 12px; display:flex; gap:8px;">
+                            <button class="btn-outline" style="flex:1;"><i class="fa-solid fa-certificate"></i> Cert</button>
+                            <button class="btn-outline" style="flex:1;"><i class="fa-solid fa-image"></i> Photo</button>
+                        </div>
+                    </div>
+
+                    <!-- Card 2 (In Progress) -->
+                    <div class="data-card" data-district="BAKSA">
+                        <div class="card-header">
+                            <div class="card-title">145 NO GOALBIL LPS <span class="card-subtitle">Elementary • Baksa</span></div>
+                            <span class="badge badge-orange" style="background: rgba(245, 166, 35, 0.15); color: #F5A623;">In Progress</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Girls Toilets</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2024-25</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹3.10L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">SMC</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">07-Jan-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">10-Aug-2024</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">30-Jun-2025</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3 (Not Started) -->
+                    <div class="data-card" data-district="BARPETA">
+                        <div class="card-header">
+                            <div class="card-title">TARABARI HIGH SCHOOL <span class="card-subtitle">Secondary • Barpeta</span></div>
+                            <span class="badge badge-blue">Not Started</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Computer Room</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2024-25</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹12.5L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">SMC</span></div>
+                                <div class="stat-item"><span class="stat-label">Entry Date</span><span class="stat-value">N/A</span></div>
+                                <div class="stat-item"><span class="stat-label">Exp. Handover</span><span class="stat-value">01-Jun-2025</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">30-Nov-2025</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="list-info school-count">Showing 1 of 2,735 schools</div>
+                <button class="btn btn-primary" style="margin-bottom: 20px;">Load More</button>
+            </div>
+
+            <!-- ================= SCREEN 3: PROGRESS [ELE & SEC] ================= -->
+            <div id="screen-ele-sec" class="screen">
+                <div class="section-header">Filter Progress Data</div>
+                
+                <div class="data-card" style="padding: 16px;">
+                    <div class="filter-row">
+                        <div>
+                            <span class="filter-label">District</span>
+                            <select class="filter-select"><option>-- All Districts --</option><option>BAJALI</option><option>BAKSA</option></select>
+                        </div>
+                        <div>
+                            <span class="filter-label">Activity</span>
+                            <select class="filter-select"><option>-- All Activities --</option><option>Additional Classroom</option><option>Girls Toilets</option></select>
+                        </div>
+                        <div>
+                            <span class="filter-label">Sanction Year</span>
+                            <select class="filter-select"><option>-- All Years --</option><option>2023-24</option><option>2024-25</option></select>
+                        </div>
+                        <div>
+                            <span class="filter-label">Executing Agency</span>
+                            <select class="filter-select"><option>-- All Agencies --</option><option>CONTRACTOR</option><option>SMC</option></select>
+                        </div>
+                    </div>
+                    
+                    <div style="display:flex; flex-direction: column; gap:12px; margin-top: 24px;">
+                        <button class="btn btn-primary" style="width: 100%;" onclick="showFilterResults()">Apply Filters</button>
+                        <button class="btn-outline" style="width: 100%; border: none;"><i class="fa-solid fa-download"></i> Export List</button>
+                    </div>
+                </div>
+
+                <div id="ele-sec-results" style="display:none; margin-top: 20px; animation: fadeUp 0.5s ease forwards;">
+                    <div class="list-info" style="margin-bottom: 12px; text-align: left;">Showing 1 to 1 of 1 entries</div>
+                    
+                    <div class="data-card">
+                        <div class="card-header">
+                            <div class="card-title">BAJALI <span class="card-subtitle">Secondary</span></div>
+                            <span class="badge badge-green">100% Done</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Scheme</span><span class="stat-value">SAMAGRA SHIKSHA</span></div>
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">Additional Classroom</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">2023-24</span></div>
+                                <div class="stat-item"><span class="stat-label">Physical Target</span><span class="stat-value">7</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">CONTRACTOR</span></div>
+                                <div class="stat-item"><span class="stat-label">100% Completed</span><span class="stat-value">7</span></div>
+                            </div>
+                            
+                            <div style="margin-top: 16px; border-top: 1px dashed var(--input-border); padding-top: 12px;">
+                                <div style="font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">PROGRESS BREAKDOWN</div>
+                                <div class="stat-grid">
+                                    <div class="stat-item"><span class="stat-label">0%</span><span class="stat-value">0</span></div>
+                                    <div class="stat-item"><span class="stat-label">1-24%</span><span class="stat-value">0</span></div>
+                                    <div class="stat-item"><span class="stat-label">25-49%</span><span class="stat-value">0</span></div>
+                                    <div class="stat-item"><span class="stat-label">50-74%</span><span class="stat-value">0</span></div>
+                                    <div class="stat-item"><span class="stat-label">75-95%</span><span class="stat-value">0</span></div>
+                                    <div class="stat-item"><span class="stat-label">96-99%</span><span class="stat-value">0</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN: PROGRESS ENTRY & HANDOVER (BLOCK ADMIN) ================= -->
+            <div id="screen-progress-entry" class="screen">
+                <div class="section-header section-header-green">Progress & Site Handover Entry</div>
+                
+                <div class="data-card" style="padding: 16px;">
+                    <div class="filter-row">
+                        <div>
+                            <span class="filter-label">Activity</span>
+                            <select id="activity-select" class="filter-select" onchange="handleActivityChange(this.value)">
+                                <option value="">-- Activity --</option>
+                                <option value="Additional Classroom">Additional Classroom</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="filter-label">Sanction Year</span>
+                            <select class="filter-select"><option>-- Sanction Year --</option><option>2023-24</option></select>
+                        </div>
+                        <div>
+                            <span class="filter-label">School</span>
+                            <select class="filter-select"><option>-- School --</option><option>BARPETA HIGH SCHOOL</option></select>
+                        </div>
+                        <div>
+                            <span class="filter-label">Executing Agency</span>
+                            <select class="filter-select"><option>CONTRACTOR</option><option>SMC</option></select>
+                        </div>
+                        <div>
+                            <span class="filter-label">Physical Target</span>
+                            <input type="text" class="search-input" style="padding:12px;" value="3" readonly>
+                        </div>
+                        <!-- Dynamic Timeline Container -->
+                        <div id="timeline-container" style="display:none; margin-top: 12px; margin-bottom: 24px;">
+                            <div class="section-header section-header-blue" style="font-size:13px; margin-bottom: 12px; padding-bottom: 8px;">Construction Progress</div>
+                            
+                            <div class="progress-bar-container" style="margin-bottom: 24px;">
+                                <div class="progress-label">
+                                    <span>Overall Progress</span>
+                                    <span id="overall-progress-text">0%</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div id="overall-progress-fill" class="progress-fill" style="width: 0%; background: var(--brand-blue);"></div>
+                                </div>
+                            </div>
+
+                            <div class="timeline-container" id="timeline-stages">
+                                <!-- Stages rendered via JS -->
+                            </div>
+                        </div>
+
+                        <div id="overall-remarks-container" style="display:none; margin-bottom: 16px;">
+                            <span class="filter-label">Overall Remarks</span>
+                            <textarea class="search-input" rows="3" style="padding:12px; resize:none;" placeholder="Enter project level updates, delays or observations..."></textarea>
+                        </div>
+                        <div>
+                            <span class="filter-label">Upload Photo</span>
+                            <div style="position:relative;">
+                                <input type="file" style="opacity:0; position:absolute; top:0; left:0; width:100%; height:100%; cursor:pointer;">
+                                <div class="btn-outline" style="width:100%;"><i class="fa-solid fa-image"></i> Choose File</div>
+                            </div>
+                        </div>
+                        <div>
+                            <span class="filter-label">Expected Date of Site Handover</span>
+                            <input type="date" class="search-input" style="padding:12px;">
+                        </div>
+                        <div>
+                            <span class="filter-label">Date of Completion as per Tender</span>
+                            <input type="date" class="search-input" style="padding:12px;" value="2025-12-31" readonly>
+                        </div>
+                        <div>
+                            <span class="filter-label">Upload Certificate (.pdf)</span>
+                            <div style="position:relative;">
+                                <input type="file" accept=".pdf" style="opacity:0; position:absolute; top:0; left:0; width:100%; height:100%; cursor:pointer;">
+                                <div class="btn-outline" style="width:100%;"><i class="fa-solid fa-file-pdf"></i> Choose File</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="display:flex; justify-content:center; margin-top: 24px;">
+                        <button class="btn btn-primary" style="width:200px;">Submit</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN: MANAGE SCHEMES (SUPER ADMIN) ================= -->
+            <div id="screen-manage-schemes" class="screen">
+                <div class="section-header section-header-blue">Manage Schemes</div>
+                
+                <div class="dashboard-controls">
+                    <button class="btn-sm btn-green" onclick="switchScreen('screen-add-scheme', document.querySelector('#menu-super-admin a:nth-child(2)'))">
+                        <i class="fa-solid fa-plus"></i> New Scheme
+                    </button>
+                </div>
+
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search search-icon"></i>
+                    <input type="text" class="search-input" id="search-schemes-input" placeholder="Search schemes..." onkeyup="filterSchemesList()">
+                </div>
+
+                <div class="card-list" id="manage-schemes-list">
+                    <!-- Schemes will be rendered here by JS -->
+                </div>
+            </div>
+
+            <!-- ================= SCREEN: ADD SCHEME (SUPER ADMIN) ================= -->
+            <div id="screen-add-scheme" class="screen">
+                <div class="section-header section-header-blue">Add New Scheme</div>
+                
+                <form id="addSchemeForm" onsubmit="saveScheme(event)">
+                    <div class="data-card" style="padding: 16px; margin-bottom: 16px;">
+                        <h3 style="font-size: 14px; color: var(--brand-blue); margin-top: 0; margin-bottom: 16px; border-bottom: 1px solid var(--input-border); padding-bottom: 8px;">Location Details</h3>
+                        <div class="filter-row">
+                            <div>
+                                <span class="filter-label">Scheme</span>
+                                <input type="text" id="scheme-scheme-input" class="search-input" style="padding:12px;" placeholder="e.g. SAMAGRA SHIKSHA">
+                            </div>
+                            <div>
+                                <span class="filter-label">District</span>
+                                <select id="scheme-district-select" class="filter-select" onchange="populateBlocks()" required>
+                                    <option value="" disabled selected>-- Select District --</option>
+                                    <option value="BAJALI">BAJALI</option>
+                                    <option value="BAKSA">BAKSA</option>
+                                    <option value="BARPETA">BARPETA</option>
+                                </select>
+                            </div>
+                            <div>
+                                <span class="filter-label">Block</span>
+                                <select id="scheme-block-select" class="filter-select" onchange="populateSchools()" required>
+                                    <option value="" disabled selected>-- Select Block --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <span class="filter-label">School</span>
+                                <select id="scheme-school-select" class="filter-select" required>
+                                    <option value="" disabled selected>-- Select School --</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="data-card" style="padding: 16px; margin-bottom: 24px;">
+                        <h3 style="font-size: 14px; color: var(--brand-blue); margin-top: 0; margin-bottom: 16px; border-bottom: 1px solid var(--input-border); padding-bottom: 8px;">Scheme Details</h3>
+                        <div class="filter-row">
+                            <div>
+                                <span class="filter-label">Activity</span>
+                                <select id="scheme-activity-select" class="filter-select" required>
+                                    <option value="" disabled selected>-- Select Activity --</option>
+                                    <option value="Additional Classroom">Additional Classroom</option>
+                                    <option value="Boys Toilets">Boys Toilets</option>
+                                    <option value="Girls Toilets">Girls Toilets</option>
+                                    <option value="Computer Room">Computer Room</option>
+                                    <option value="Library">Library</option>
+                                    <option value="Science Lab">Science Lab</option>
+                                    <option value="Drinking Water">Drinking Water</option>
+                                </select>
+                            </div>
+                            <div>
+                                <span class="filter-label">Sanction Year</span>
+                                <input type="number" id="scheme-year-input" class="search-input" style="padding:12px;" min="2000" max="2099" step="1" placeholder="YYYY" required>
+                            </div>
+                            <div>
+                                <span class="filter-label">Sanction Amount (in Lakhs)</span>
+                                <input type="number" step="0.01" id="scheme-sanction-amt" class="search-input" style="padding:12px;" placeholder="e.g. 15.00" required>
+                            </div>
+                            <div>
+                                <span class="filter-label">Tender Value (in Lakhs)</span>
+                                <input type="number" step="0.01" id="scheme-tender-value" class="search-input" style="padding:12px;" placeholder="e.g. 12.50">
+                            </div>
+                            <div>
+                                <span class="filter-label">Executing Agency</span>
+                                <select id="scheme-agency-select" class="filter-select" required>
+                                    <option value="" disabled selected>-- Select Agency --</option>
+                                    <option value="CONTRACTOR">CONTRACTOR</option>
+                                    <option value="SMC">SMC</option>
+                                </select>
+                            </div>
+                            <div>
+                                <span class="filter-label">Tender Completion Date</span>
+                                <input type="date" id="scheme-tender-comp-date" class="search-input" style="padding:12px;" required>
+                            </div>
+                        </div>
+                        
+                        <div style="display:flex; justify-content:center; margin-top: 24px; gap: 12px;">
+                            <button type="button" class="btn btn-outline" style="width:120px;" onclick="switchScreen('screen-manage-schemes', document.querySelector('#menu-super-admin a:nth-child(1)'))">Cancel</button>
+                            <button type="submit" class="btn btn-primary" style="width:120px;">Save Scheme</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- ================= SCREEN: MANAGE USERS (SUPER ADMIN) ================= -->
+            <div id="screen-manage-users" class="screen">
+                <div class="section-header section-header-blue">Manage Users</div>
+                
+                <div class="dashboard-controls">
+                    <button class="btn-sm btn-green" onclick="switchScreen('screen-add-user', document.querySelector('#menu-super-admin a:nth-child(4)'))">
+                        <i class="fa-solid fa-plus"></i> New User
+                    </button>
+                </div>
+
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search search-icon"></i>
+                    <input type="text" class="search-input" id="search-users-input" placeholder="Search users by name, ID, or role..." onkeyup="filterUsersList()">
+                </div>
+
+                <div class="card-list" id="manage-users-list">
+                    <!-- Users will be rendered here by JS -->
+                </div>
+            </div>
+
+            <!-- ================= SCREEN: ADD USER (SUPER ADMIN) ================= -->
+            <div id="screen-add-user" class="screen">
+                <div class="section-header section-header-blue">Add New User</div>
+                
+                <form id="addUserForm" onsubmit="saveUser(event)">
+                    <div class="data-card" style="padding: 16px; margin-bottom: 24px;">
+                        <h3 style="font-size: 14px; color: var(--brand-blue); margin-top: 0; margin-bottom: 16px; border-bottom: 1px solid var(--input-border); padding-bottom: 8px;">User Details</h3>
+                        <div class="filter-row">
+                            <div>
+                                <span class="filter-label">Full Name</span>
+                                <input type="text" id="user-name-input" class="search-input" style="padding:12px;" placeholder="e.g. John Doe" required>
+                            </div>
+                            <div>
+                                <span class="filter-label">User Role</span>
+                                <select id="user-role-select" class="filter-select" onchange="toggleUserLocationFields()" required>
+                                    <option value="" disabled selected>-- Select Role --</option>
+                                    <option value="State Admin">State Admin</option>
+                                    <option value="District Admin">District Admin</option>
+                                    <option value="Block Admin">Block Admin</option>
+                                </select>
+                            </div>
+                            
+                            <div id="user-district-container" style="display:none;">
+                                <span class="filter-label">Assigned District</span>
+                                <select id="user-district-select" class="filter-select" onchange="populateUserBlocks()">
+                                    <option value="" disabled selected>-- Select District --</option>
+                                    <option value="BAJALI">BAJALI</option>
+                                    <option value="BAKSA">BAKSA</option>
+                                    <option value="BARPETA">BARPETA</option>
+                                </select>
+                            </div>
+                            
+                            <div id="user-block-container" style="display:none;">
+                                <span class="filter-label">Assigned Block</span>
+                                <select id="user-block-select" class="filter-select">
+                                    <option value="" disabled selected>-- Select Block --</option>
+                                </select>
+                            </div>
+
+                            <div style="grid-column: 1 / -1; margin-top: 8px;">
+                                <h3 style="font-size: 14px; color: var(--brand-blue); margin-bottom: 16px; border-bottom: 1px solid var(--input-border); padding-bottom: 8px;">Login Credentials</h3>
+                            </div>
+
+                            <div>
+                                <span class="filter-label">User ID</span>
+                                <input type="text" id="user-id-input" class="search-input" style="padding:12px;" placeholder="Enter unique User ID" required>
+                            </div>
+                            <div>
+                                <span class="filter-label">Password</span>
+                                <input type="text" id="user-password-input" class="search-input" style="padding:12px;" placeholder="Enter Password" required>
+                            </div>
+                        </div>
+                        
+                        <div style="display:flex; justify-content:center; margin-top: 24px; gap: 12px;">
+                            <button type="button" class="btn btn-outline" style="width:120px;" onclick="switchScreen('screen-manage-users', document.querySelector('#menu-super-admin a:nth-child(3)'))">Cancel</button>
+                            <button type="submit" class="btn btn-primary" style="width:120px;">Save User</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Timeline Modal -->
+    <div id="timelineOverlay" class="modal-overlay" onclick="closeTimelineModal()"></div>
+    <div id="timelineModal" class="modal-content">
+        <div class="modal-header">
+            <div class="modal-title">Construction Timeline</div>
+            <button class="modal-close" onclick="closeTimelineModal()"><i class="fa-solid fa-times"></i></button>
+        </div>
+        <div id="modal-timeline-container">
+            <div class="progress-bar-container" style="margin-bottom: 24px;">
+                <div class="progress-label">
+                    <span>Overall Progress</span>
+                    <span id="modal-overall-progress-text">65%</span>
+                </div>
+                <div class="progress-track">
+                    <div id="modal-overall-progress-fill" class="progress-fill" style="width: 65%; background: var(--brand-blue);"></div>
+                </div>
+            </div>
+            <div class="timeline-container" id="modal-timeline-stages">
+                <!-- Injected via JS -->
+            </div>
+            <div id="modal-overall-remarks" style="margin-top: 24px;">
+                <span class="filter-label" style="font-size:12px;">Overall Remarks</span>
+                <div style="background: var(--input-bg); border-radius: var(--radius-sm); padding: 12px; font-size: 13px; color: var(--text-main); margin-top: 8px;">
+                    Work is proceeding smoothly. Foundation and Plinth completed successfully. Roofing materials have arrived on site and installation has begun. Minor delay expected due to rain but overall on track.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interaction Scripts -->
+    <script>
+        // Password toggle in login
+        function togglePassword(icon) {
+            const input = icon.previousElementSibling.previousElementSibling;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        // Toggle Scheme requirement based on User Type
+        function handleUserTypeChange(role) {
+            const schemeSelect = document.getElementById('login-scheme-select');
+            if (role === 'super_admin') {
+                schemeSelect.removeAttribute('required');
+                schemeSelect.value = '';
+                schemeSelect.disabled = true;
+            } else {
+                schemeSelect.setAttribute('required', 'required');
+                schemeSelect.disabled = false;
+            }
+        }
+
+        // Handle Login to switch to dashboard
+        function handleLogin(event) {
+            event.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            const userType = document.getElementById('userTypeSelect').value;
+            
+            btn.classList.add('loading');
+            
+            setTimeout(() => {
+                btn.classList.remove('loading');
+                if(userType === 'super_admin' || userType === 'state_admin' || userType === 'district_admin' || userType === 'block_admin') {
+                    document.getElementById('login-view').style.display = 'none';
+                    document.getElementById('dashboard-view').style.display = 'flex';
+                    
+                    // Setup UI based on role
+                    if (userType === 'super_admin') {
+                        document.getElementById('userProfileName').innerText = 'System [ Super Admin ]';
+                        document.getElementById('main-page-title').innerText = 'SUPER ADMIN';
+                        document.getElementById('menu-state-district').style.display = 'none';
+                        document.getElementById('menu-block').style.display = 'none';
+                        document.getElementById('menu-super-admin').style.display = 'block';
+                        switchScreen('screen-manage-schemes', document.querySelector('#menu-super-admin a:nth-child(1)'));
+                        renderSchemesList();
+                        renderUsersList();
+                    } else if (userType === 'block_admin') {
+                        document.getElementById('userProfileName').innerText = 'BARPETA [ Block Admin ]';
+                        document.getElementById('main-page-title').innerText = 'Samagra Shiksha';
+                        document.getElementById('menu-state-district').style.display = 'none';
+                        document.getElementById('menu-block').style.display = 'block';
+                        document.getElementById('menu-super-admin').style.display = 'none';
+                        switchScreen('screen-progress-entry', document.querySelector('#entry-module-sub .nav-item'));
+                        filterCardsByDistrict('BARPETA');
+                    } else if (userType === 'district_admin') {
+                        document.getElementById('userProfileName').innerText = 'BARPETA [ District Admin ]';
+                        document.getElementById('main-page-title').innerText = 'Samagra Shiksha';
+                        document.getElementById('menu-state-district').style.display = 'block';
+                        document.getElementById('menu-block').style.display = 'none';
+                        document.getElementById('menu-super-admin').style.display = 'none';
+                        switchScreen('screen-overall', document.querySelector('#menu-state-district .nav-item'));
+                        filterCardsByDistrict('BARPETA');
+                    } else {
+                        document.getElementById('userProfileName').innerText = 'SMO, SSA [ State Admin ]';
+                        document.getElementById('main-page-title').innerText = 'Samagra Shiksha';
+                        document.getElementById('menu-state-district').style.display = 'block';
+                        document.getElementById('menu-block').style.display = 'none';
+                        document.getElementById('menu-super-admin').style.display = 'none';
+                        switchScreen('screen-overall', document.querySelector('#menu-state-district .nav-item'));
+                        filterCardsByDistrict('ALL'); // Show all for state admin
+                    }
+                } else {
+                    alert('Please select a valid role to view the dashboard demonstration.');
+                }
+            }, 800);
+        }
+
+        function filterCardsByDistrict(district) {
+            let visibleCount = 0;
+            
+            // Filter Overall Cards
+            document.querySelectorAll('#overall-cards .data-card').forEach(card => {
+                if (district === 'ALL' || card.getAttribute('data-district') === district) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            // Filter School Cards
+            document.querySelectorAll('#school-cards .data-card, .school-cards .data-card').forEach(card => {
+                if (district === 'ALL' || card.getAttribute('data-district') === district) {
+                    card.style.display = 'flex';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+            
+            // Update counts (just a general demo update)
+            document.getElementById('school-count').innerText = `Showing ${visibleCount} schools`;
+            document.querySelectorAll('.school-count').forEach(el => el.innerText = `Showing ${visibleCount} schools`);
+        }
+
+        // Logout function
+        function logout() {
+            document.getElementById('dashboard-view').style.display = 'none';
+            document.getElementById('login-view').style.display = 'flex';
+            document.getElementById('main-page-title').innerText = 'Samagra Shiksha';
+            document.getElementById('menu-state-district').style.display = 'block';
+            document.getElementById('menu-block').style.display = 'none';
+            document.getElementById('menu-super-admin').style.display = 'none';
+            toggleDrawer(); // close drawer if open
+            // Reset to first screen
+            switchScreen('screen-overall', document.querySelector('#menu-state-district .nav-item'));
+        }
+
+        // Drawer Toggle for Mobile
+        function toggleDrawer() {
+            document.getElementById('navDrawer').classList.toggle('open');
+            document.getElementById('drawerOverlay').classList.toggle('open');
+        }
+
+        // Sub Menu Toggle
+        function toggleSubMenu(id) {
+            document.getElementById(id).classList.toggle('open');
+        }
+
+        // Screen Switching Logic
+        function switchScreen(screenId, element) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById(screenId).classList.add('active');
+            if(element) element.classList.add('active');
+
+            // Close drawer automatically after selection
+            document.getElementById('navDrawer').classList.remove('open');
+            document.getElementById('drawerOverlay').classList.remove('open');
+        }
+
+        // Fix select text color on choose
+        document.querySelectorAll('select.form-control').forEach(select => {
+            select.addEventListener('change', function() {
+                this.style.color = 'var(--text-main)';
+            });
+        });
+
+        // Show filter results
+        function showFilterResults() {
+            const results = document.getElementById('ele-sec-results');
+            results.style.display = 'block';
+            setTimeout(() => {
+                results.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            }, 100);
+        }
+        // Timeline Configuration
+        const activityStages = {
+            'Additional Classroom': [
+                { name: 'Foundation & Plinth', range: '0% - 25%', status: 'completed' },
+                { name: 'Superstructure (Lintel level)', range: '26% - 50%', status: 'completed' },
+                { name: 'Roofing', range: '51% - 75%', status: 'active' },
+                { name: 'Finishing & Handover', range: '76% - 100%', status: 'pending' }
+            ]
+        };
+
+        function handleActivityChange(activity) {
+            const container = document.getElementById('timeline-container');
+            const remarks = document.getElementById('overall-remarks-container');
+            const stagesDiv = document.getElementById('timeline-stages');
+            
+            if (!activity || !activityStages[activity]) {
+                container.style.display = 'none';
+                remarks.style.display = 'none';
+                return;
+            }
+            
+            container.style.display = 'block';
+            remarks.style.display = 'block';
+            
+            stagesDiv.innerHTML = buildTimelineHTML(activity, true);
+
+            // Animate overall progress bar
+            document.getElementById('overall-progress-fill').style.width = '0%';
+            setTimeout(() => {
+                document.getElementById('overall-progress-text').innerText = '65%';
+                document.getElementById('overall-progress-fill').style.width = '65%';
+            }, 100);
+        }
+
+        function buildTimelineHTML(activity, isInteractive, statusFlag = 65) {
+            const baseStages = activityStages[activity];
+            let html = '';
+            
+            // Determine percentage for calculation
+            let percent = 65;
+            if (statusFlag === 'completed') percent = 100;
+            else if (statusFlag === 'not_started') percent = 0;
+            else if (typeof statusFlag === 'number') percent = statusFlag;
+
+            baseStages.forEach((baseStage, index) => {
+                const stage = { ...baseStage };
+                
+                // Parse stage range, e.g., '26% - 50%'
+                const rangeMatch = stage.range.match(/(\d+)%.*?(\d+)%/);
+                if (rangeMatch) {
+                    const min = parseInt(rangeMatch[1]);
+                    const max = parseInt(rangeMatch[2]);
+                    
+                    if (percent === 0) {
+                        stage.status = 'pending';
+                    } else if (percent >= max || (percent === 100 && max === 100)) {
+                        stage.status = 'completed';
+                    } else if (percent >= min && percent < max) {
+                        stage.status = 'active';
+                    } else {
+                        stage.status = 'pending';
+                    }
+                } else {
+                    // Fallback
+                    if (statusFlag === 'completed') stage.status = 'completed';
+                    else if (statusFlag === 'not_started') stage.status = 'pending';
+                    else stage.status = 'pending';
+                }
+                
+                let statusClass = '';
+                let statusText = '';
+                let icon = '';
+                let actionHtml = '';
+
+                if (stage.status === 'completed') {
+                    statusClass = 'completed';
+                    statusText = '<span class="status-completed"><div class="status-dot"></div> Completed</span>';
+                    icon = '<i class="fa-solid fa-check"></i>';
+                } else if (stage.status === 'active') {
+                    statusClass = 'active';
+                    statusText = '<span class="status-active"><div class="status-dot"></div> In Progress</span>';
+                    if(isInteractive) {
+                        actionHtml = `
+                            <div class="timeline-action">
+                                <input type="number" class="search-input" style="width: 80px; padding: 8px; font-size:13px;" placeholder="51%">
+                                <button class="btn btn-primary" style="padding: 8px 16px; font-size: 13px; width: auto; box-shadow: none; border-radius: 8px;">Update Stage</button>
+                            </div>
+                        `;
+                    }
+                } else {
+                    statusClass = 'pending';
+                    statusText = '<span class="status-pending"><div class="status-dot"></div> Not Yet Started</span>';
+                }
+
+                html += `
+                    <div class="timeline-item ${statusClass}">
+                        <div class="timeline-marker">${icon}</div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <div class="timeline-title">${stage.name}</div>
+                                <div class="timeline-range">${stage.range}</div>
+                            </div>
+                            <div class="timeline-status">${statusText}</div>
+                            ${actionHtml}
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        }
+
+        // Add View Timeline buttons to all school cards (excluding overall summary)
+        document.querySelectorAll('#school-cards > .data-card, .school-cards > .data-card').forEach(card => {
+            const html = card.innerHTML;
+            let statusFlag = 65; // default
+            
+            if (html.includes('100% Done') || html.includes('(100%)')) {
+                statusFlag = 'completed';
+            } else if (html.includes('Not Started') && !html.includes('In Progress')) {
+                statusFlag = 'not_started';
+            } else {
+                const match = html.match(/\((\d+)%\)/);
+                if (match && match[1]) {
+                    statusFlag = parseInt(match[1]);
+                } else if (html.includes('In Progress')) {
+                    statusFlag = 30;
+                }
+            }
+
+            let actions = card.querySelector('.card-actions');
+            if (!actions) {
+                actions = document.createElement('div');
+                actions.className = 'card-actions';
+                actions.style.borderTop = '1px dashed var(--input-border)';
+                actions.style.padding = '12px';
+                actions.style.display = 'flex';
+                actions.style.gap = '8px';
+                card.appendChild(actions);
+            }
+
+            const btn = document.createElement('button');
+            btn.className = 'btn-outline';
+            btn.style.gridColumn = 'span 2';
+            btn.style.flex = '1';
+            btn.innerHTML = '<i class="fa-solid fa-bars-progress"></i> View Timeline';
+            btn.onclick = () => openTimelineModal('Additional Classroom', statusFlag);
+            actions.appendChild(btn);
+        });
+
+        // Modal Functions
+        function openTimelineModal(activity, statusFlag) {
+            document.getElementById('modal-timeline-stages').innerHTML = buildTimelineHTML(activity, false, statusFlag);
+            
+            document.getElementById('modal-overall-progress-fill').style.width = '0%';
+            setTimeout(() => {
+                let targetPercent = '65%';
+                if (statusFlag === 'completed') targetPercent = '100%';
+                else if (statusFlag === 'not_started') targetPercent = '0%';
+                else if (typeof statusFlag === 'number') targetPercent = statusFlag + '%';
+
+                document.getElementById('modal-overall-progress-text').innerText = targetPercent;
+                document.getElementById('modal-overall-progress-fill').style.width = targetPercent;
+            }, 100);
+
+            document.getElementById('timelineOverlay').classList.add('open');
+            document.getElementById('timelineModal').classList.add('open');
+        }
+
+        function closeTimelineModal() {
+            document.getElementById('timelineOverlay').classList.remove('open');
+            document.getElementById('timelineModal').classList.remove('open');
+        }
+
+        // --- SUPER ADMIN LOGIC ---
+
+        const locData = {
+            "BAJALI": {
+                "BAJALI DEV. BLOCK": ["BAJALI H S S", "PATHSALA HIGH SCHOOL"],
+                "BHAWANIPUR": ["BHAWANIPUR ANCHALIK COLLEGE", "BHETHA BARI HIGH SCHOOL"]
+            },
+            "BAKSA": {
+                "GORESWAR": ["GORESWAR COLLEGE", "145 NO GOALBIL LPS"],
+                "TAMULPUR": ["TAMULPUR HSS", "KUMARIKATA HIGH SCHOOL"]
+            },
+            "BARPETA": {
+                "BARPETA": ["BARPETA HIGH SCHOOL", "HOWLY JUNIOR COLLEGE"],
+                "CHENGA": ["CHENGA HIGH SCHOOL", "BHELLA HIGH SCHOOL"]
+            }
+        };
+
+        let assignedSchemes = [];
+        let editingSchemeId = null;
+
+        function populateBlocks() {
+            const district = document.getElementById('scheme-district-select').value;
+            const blockSelect = document.getElementById('scheme-block-select');
+            const schoolSelect = document.getElementById('scheme-school-select');
+            
+            blockSelect.innerHTML = '<option value="" disabled selected>-- Select Block --</option>';
+            schoolSelect.innerHTML = '<option value="" disabled selected>-- Select School --</option>';
+            
+            if (district && locData[district]) {
+                Object.keys(locData[district]).forEach(block => {
+                    blockSelect.innerHTML += `<option value="${block}">${block}</option>`;
+                });
+            }
+        }
+
+        function populateSchools() {
+            const district = document.getElementById('scheme-district-select').value;
+            const block = document.getElementById('scheme-block-select').value;
+            const schoolSelect = document.getElementById('scheme-school-select');
+            
+            schoolSelect.innerHTML = '<option value="" disabled selected>-- Select School --</option>';
+            
+            if (district && block && locData[district][block]) {
+                locData[district][block].forEach(school => {
+                    schoolSelect.innerHTML += `<option value="${school}">${school}</option>`;
+                });
+            }
+        }
+
+        function saveScheme(event) {
+            event.preventDefault();
+            
+            const schemeData = {
+                id: editingSchemeId ? editingSchemeId : Date.now().toString(),
+                scheme: document.getElementById('scheme-scheme-input').value || 'N/A',
+                district: document.getElementById('scheme-district-select').value,
+                block: document.getElementById('scheme-block-select').value,
+                school: document.getElementById('scheme-school-select').value,
+                activity: document.getElementById('scheme-activity-select').value,
+                year: document.getElementById('scheme-year-input').value,
+                sanctionAmt: document.getElementById('scheme-sanction-amt').value,
+                tenderValue: document.getElementById('scheme-tender-value').value || 'N/A',
+                agency: document.getElementById('scheme-agency-select').value,
+                tenderCompDate: document.getElementById('scheme-tender-comp-date').value,
+                status: 'Active'
+            };
+
+            if (editingSchemeId) {
+                const index = assignedSchemes.findIndex(s => s.id === editingSchemeId);
+                if (index > -1) assignedSchemes[index] = schemeData;
+                editingSchemeId = null;
+                showToast('Scheme updated successfully!');
+            } else {
+                assignedSchemes.push(schemeData);
+                showToast('Scheme added and assigned successfully!');
+            }
+
+            document.getElementById('addSchemeForm').reset();
+            // Reset dropdowns
+            document.getElementById('scheme-block-select').innerHTML = '<option value="" disabled selected>-- Select Block --</option>';
+            document.getElementById('scheme-school-select').innerHTML = '<option value="" disabled selected>-- Select School --</option>';
+
+            // Go back to Manage list
+            switchScreen('screen-manage-schemes', document.querySelector('#menu-super-admin a:nth-child(1)'));
+            renderSchemesList();
+        }
+
+        function renderSchemesList(searchQuery = '') {
+            const container = document.getElementById('manage-schemes-list');
+            container.innerHTML = '';
+
+            const filtered = assignedSchemes.filter(s => {
+                const q = searchQuery.toLowerCase();
+                return s.school.toLowerCase().includes(q) || 
+                       s.scheme.toLowerCase().includes(q) || 
+                       s.activity.toLowerCase().includes(q);
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding: 32px; color: var(--text-muted); font-size: 13px;">No schemes found.</div>';
+                return;
+            }
+
+            filtered.forEach(s => {
+                const badgeClass = s.status === 'Active' ? 'badge-green' : 'badge-blue';
+                const html = `
+                    <div class="data-card">
+                        <div class="card-header">
+                            <div class="card-title">${s.school} <span class="card-subtitle">${s.scheme} • ${s.district}</span></div>
+                            <span class="badge ${badgeClass}">${s.status}</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-grid">
+                                <div class="stat-item"><span class="stat-label">Activity</span><span class="stat-value">${s.activity}</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Year</span><span class="stat-value">${s.year}</span></div>
+                                <div class="stat-item"><span class="stat-label">Sanction Amt</span><span class="stat-value">₹${s.sanctionAmt}L</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Value</span><span class="stat-value">${s.tenderValue !== 'N/A' ? '₹'+s.tenderValue+'L' : 'N/A'}</span></div>
+                                <div class="stat-item"><span class="stat-label">Agency</span><span class="stat-value">${s.agency}</span></div>
+                                <div class="stat-item"><span class="stat-label">Tender Comp.</span><span class="stat-value">${s.tenderCompDate}</span></div>
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn-outline" onclick="editScheme('${s.id}')"><i class="fa-solid fa-edit"></i> Edit</button>
+                            <button class="btn-outline" onclick="deleteScheme('${s.id}')" style="color: var(--brand-red);"><i class="fa-solid fa-trash"></i> Delete</button>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        function filterSchemesList() {
+            const query = document.getElementById('search-schemes-input').value;
+            renderSchemesList(query);
+        }
+
+        function deleteScheme(id) {
+            if (confirm('Are you sure you want to delete this scheme?')) {
+                assignedSchemes = assignedSchemes.filter(s => s.id !== id);
+                renderSchemesList(document.getElementById('search-schemes-input').value);
+                showToast('Scheme deleted successfully!');
+            }
+        }
+
+        function editScheme(id) {
+            const s = assignedSchemes.find(x => x.id === id);
+            if (!s) return;
+            
+            editingSchemeId = id;
+            document.getElementById('scheme-scheme-input').value = s.scheme !== 'N/A' ? s.scheme : '';
+            document.getElementById('scheme-district-select').value = s.district;
+            populateBlocks();
+            document.getElementById('scheme-block-select').value = s.block;
+            populateSchools();
+            document.getElementById('scheme-school-select').value = s.school;
+            
+            document.getElementById('scheme-activity-select').value = s.activity;
+            document.getElementById('scheme-year-input').value = s.year;
+            document.getElementById('scheme-sanction-amt').value = s.sanctionAmt;
+            document.getElementById('scheme-tender-value').value = s.tenderValue !== 'N/A' ? s.tenderValue : '';
+            document.getElementById('scheme-agency-select').value = s.agency;
+            document.getElementById('scheme-tender-comp-date').value = s.tenderCompDate;
+            
+            switchScreen('screen-add-scheme', document.querySelector('#menu-super-admin a:nth-child(2)'));
+        }
+
+        // ================= USER MANAGEMENT LOGIC (SUPER ADMIN) =================
+        let systemUsers = [
+            { id: "u1", name: "State Nodal Officer", role: "State Admin", location: "Global", distVal: "", blockVal: "", userId: "state_admin", password: "password123" },
+            { id: "u2", name: "Barpeta Dist Admin", role: "District Admin", location: "District: BARPETA", distVal: "BARPETA", blockVal: "", userId: "dist_barpeta", password: "password123" }
+        ];
+        let editingSystemUserId = null;
+
+        function toggleUserLocationFields() {
+            const role = document.getElementById('user-role-select').value;
+            const distContainer = document.getElementById('user-district-container');
+            const blockContainer = document.getElementById('user-block-container');
+            const distSelect = document.getElementById('user-district-select');
+            const blockSelect = document.getElementById('user-block-select');
+
+            if (role === 'State Admin') {
+                distContainer.style.display = 'none';
+                blockContainer.style.display = 'none';
+                distSelect.removeAttribute('required');
+                blockSelect.removeAttribute('required');
+            } else if (role === 'District Admin') {
+                distContainer.style.display = 'block';
+                blockContainer.style.display = 'none';
+                distSelect.setAttribute('required', 'required');
+                blockSelect.removeAttribute('required');
+            } else if (role === 'Block Admin') {
+                distContainer.style.display = 'block';
+                blockContainer.style.display = 'block';
+                distSelect.setAttribute('required', 'required');
+                blockSelect.setAttribute('required', 'required');
+            }
+        }
+
+        function populateUserBlocks() {
+            const district = document.getElementById('user-district-select').value;
+            const blockSelect = document.getElementById('user-block-select');
+            blockSelect.innerHTML = '<option value="" disabled selected>-- Select Block --</option>';
+            if (district && locData[district]) {
+                locData[district].blocks.forEach(b => {
+                    const opt = document.createElement('option');
+                    opt.value = b.name;
+                    opt.innerText = b.name;
+                    blockSelect.appendChild(opt);
+                });
+            }
+        }
+
+        function renderUsersList(query = '') {
+            const listContainer = document.getElementById('manage-users-list');
+            if(!listContainer) return;
+            
+            listContainer.innerHTML = '';
+            
+            let filteredUsers = systemUsers;
+            if (query.trim() !== '') {
+                const q = query.toLowerCase();
+                filteredUsers = systemUsers.filter(u => 
+                    u.name.toLowerCase().includes(q) || 
+                    u.role.toLowerCase().includes(q) || 
+                    u.userId.toLowerCase().includes(q)
+                );
+            }
+
+            if (filteredUsers.length === 0) {
+                listContainer.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-light); background: var(--surface-card); border-radius: 8px;">No users found.</div>';
+                return;
+            }
+
+            filteredUsers.forEach(u => {
+                const card = document.createElement('div');
+                card.className = 'data-card';
+                card.style.padding = '16px';
+                card.style.marginBottom = '12px';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <div>
+                            <div style="font-weight:600; color:var(--brand-blue); font-size:15px; margin-bottom:4px;">${u.name}</div>
+                            <div style="font-size:12px; color:var(--text-light); margin-bottom:4px;">
+                                <span style="display:inline-block; padding: 2px 8px; background:var(--bg-main); border-radius:12px; border:1px solid var(--input-border); margin-right:8px; color:var(--text-main); font-weight:500;">
+                                    ${u.role}
+                                </span>
+                                ${u.location !== 'Global' ? '<i class="fa-solid fa-location-dot"></i> ' + u.location : ''}
+                            </div>
+                            <div style="font-size:13px; color:var(--text-main); margin-top: 8px;">
+                                <strong>User ID:</strong> ${u.userId} <br>
+                                <strong>Password:</strong> <span style="font-family:monospace; background:var(--bg-main); padding: 2px 4px; border-radius: 4px; border: 1px solid var(--input-border);">${u.password}</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap: 8px;">
+                            <button class="btn-sm btn-outline" onclick="editUser('${u.id}')"><i class="fa-solid fa-pen"></i></button>
+                            <button class="btn-sm btn-outline" onclick="deleteUser('${u.id}')" style="color:var(--status-delayed); border-color:var(--status-delayed);"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+        }
+
+        function filterUsersList() {
+            const query = document.getElementById('search-users-input').value;
+            renderUsersList(query);
+        }
+
+        function saveUser(event) {
+            event.preventDefault();
+            
+            const role = document.getElementById('user-role-select').value;
+            let locationStr = 'Global';
+            if (role === 'District Admin') {
+                locationStr = 'District: ' + document.getElementById('user-district-select').value;
+            } else if (role === 'Block Admin') {
+                locationStr = 'Block: ' + document.getElementById('user-block-select').value + ' (' + document.getElementById('user-district-select').value + ')';
+            }
+
+            const userData = {
+                id: editingSystemUserId ? editingSystemUserId : 'u' + Date.now().toString(),
+                name: document.getElementById('user-name-input').value,
+                role: role,
+                location: locationStr,
+                distVal: document.getElementById('user-district-select').value,
+                blockVal: document.getElementById('user-block-select').value,
+                userId: document.getElementById('user-id-input').value,
+                password: document.getElementById('user-password-input').value
+            };
+
+            if (editingSystemUserId) {
+                const index = systemUsers.findIndex(u => u.id === editingSystemUserId);
+                if (index > -1) systemUsers[index] = userData;
+                editingSystemUserId = null;
+                showToast('User updated successfully!');
+            } else {
+                systemUsers.push(userData);
+                showToast('User created successfully!');
+            }
+
+            document.getElementById('addUserForm').reset();
+            toggleUserLocationFields();
+            
+            switchScreen('screen-manage-users', document.querySelector('#menu-super-admin a:nth-child(3)'));
+            renderUsersList();
+        }
+
+        function editUser(id) {
+            const u = systemUsers.find(x => x.id === id);
+            if (!u) return;
+            
+            editingSystemUserId = id;
+            document.getElementById('user-name-input').value = u.name;
+            document.getElementById('user-role-select').value = u.role;
+            toggleUserLocationFields();
+            
+            if (u.role !== 'State Admin') {
+                document.getElementById('user-district-select').value = u.distVal;
+                populateUserBlocks();
+                if (u.role === 'Block Admin') {
+                    document.getElementById('user-block-select').value = u.blockVal;
+                }
+            }
+            
+            document.getElementById('user-id-input').value = u.userId;
+            document.getElementById('user-password-input').value = u.password;
+            
+            switchScreen('screen-add-user', document.querySelector('#menu-super-admin a:nth-child(4)'));
+        }
+
+        function deleteUser(id) {
+            if (confirm('Are you sure you want to delete this user?')) {
+                systemUsers = systemUsers.filter(u => u.id !== id);
+                renderUsersList(document.getElementById('search-users-input').value);
+                showToast('User deleted successfully!');
+            }
+        }
+
+        // Simple Toast Notification
+        function showToast(msg) {
+            let toast = document.getElementById('app-toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'app-toast';
+                toast.style.position = 'fixed';
+                toast.style.bottom = '24px';
+                toast.style.left = '50%';
+                toast.style.transform = 'translateX(-50%) translateY(100px)';
+                toast.style.background = 'var(--text-main)';
+                toast.style.color = '#fff';
+                toast.style.padding = '12px 24px';
+                toast.style.borderRadius = '8px';
+                toast.style.fontSize = '13px';
+                toast.style.fontWeight = '600';
+                toast.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+                toast.style.zIndex = '9999';
+                toast.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
+                document.body.appendChild(toast);
+            }
+            toast.innerText = msg;
+            toast.style.transform = 'translateX(-50%) translateY(0)';
+            
+            setTimeout(() => {
+                toast.style.transform = 'translateX(-50%) translateY(100px)';
+            }, 3000);
+        }
+
+    </script>
+</body>
+</html>
